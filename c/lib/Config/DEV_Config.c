@@ -17,6 +17,14 @@
 int GPIO_Handle;
 int SPI_Handle;
 int IIC_Handle;
+
+static int DEV_LGPIO_Check(const char *what, int ret)
+{
+    if (ret < 0) {
+        Debug("%s failed: %d\n", what, ret);
+    }
+    return ret;
+}
 #endif
 
 /**
@@ -33,36 +41,52 @@ uint32_t fd;
 /*****************************************
                 GPIO
 *****************************************/
-void DEV_Digital_Write(UWORD Pin, UBYTE Value)
+void DEV_Digital_Write(int Pin, UBYTE Value)
 {
+
+    if ((int)Pin < 0) {
+        return;
+    }
+
 #ifdef USE_BCM2835_LIB
     bcm2835_gpio_write(Pin, Value);
 #elif USE_WIRINGPI_LIB
 	digitalWrite(Pin, Value);
 #elif  USE_LGPIO_LIB  
-    lgGpioWrite(GPIO_Handle, Pin, Value);
+    DEV_LGPIO_Check("lgGpioWrite", lgGpioWrite(GPIO_Handle, Pin, Value));
 #elif USE_GPIOD_LIB
     GPIOD_Write(Pin, Value);
 #endif
 }
 
-UBYTE DEV_Digital_Read(UWORD Pin)
+UBYTE DEV_Digital_Read(int Pin)
 {
+    if ((int)Pin < 0) {
+        return 0;
+    }
+
     UBYTE Read_value = 0;
 #ifdef USE_BCM2835_LIB
     Read_value = bcm2835_gpio_lev(Pin);
 #elif USE_WIRINGPI_LIB
 	Read_value = digitalRead(Pin);
 #elif  USE_LGPIO_LIB  
-    Read_value = lgGpioRead(GPIO_Handle,Pin);
+    int ret = lgGpioRead(GPIO_Handle, Pin);
+    if (DEV_LGPIO_Check("lgGpioRead", ret) >= 0) {
+        Read_value = (UBYTE)ret;
+    }
 #elif USE_GPIOD_LIB
     Read_value = GPIOD_Read(Pin);
 #endif
     return Read_value;
 }
 
-void DEV_GPIO_Mode(UWORD Pin, UWORD Mode)
+void DEV_GPIO_Mode(int Pin, UWORD Mode)
 {
+    if ((int)Pin < 0) {
+        return;
+    }
+
 #ifdef USE_BCM2835_LIB  
     if(Mode == 0 || Mode == BCM2835_GPIO_FSEL_INPT){
         bcm2835_gpio_fsel(Pin, BCM2835_GPIO_FSEL_INPT);
@@ -79,10 +103,10 @@ void DEV_GPIO_Mode(UWORD Pin, UWORD Mode)
 	}
 #elif  USE_LGPIO_LIB  
     if(Mode == 0 || Mode == LG_SET_INPUT){
-        lgGpioClaimInput(GPIO_Handle,LFLAGS,Pin);
+        DEV_LGPIO_Check("lgGpioClaimInput", lgGpioClaimInput(GPIO_Handle, LFLAGS, Pin));
         // Debug("IN Pin = %d\r\n",Pin);
     }else{
-        lgGpioClaimOutput(GPIO_Handle, LFLAGS, Pin, LG_LOW);
+        DEV_LGPIO_Check("lgGpioClaimOutput", lgGpioClaimOutput(GPIO_Handle, LFLAGS, Pin, LG_LOW));
         // Debug("OUT Pin = %d\r\n",Pin);
     }
 #elif USE_GPIOD_LIB
@@ -117,7 +141,7 @@ void DEV_Delay_ms(UDOUBLE xms)
 
 static void DEV_GPIO_Init(void)
 {
-	EPD_RST_PIN     = 17;
+/**	EPD_RST_PIN     = 17;
 	EPD_DC_PIN      = 25;
 	EPD_CS_PIN      = 8;
 	EPD_BUSY_PIN    = 24;
@@ -131,6 +155,21 @@ static void DEV_GPIO_Init(void)
 	
     DEV_GPIO_Mode(TRST, 1);
     DEV_GPIO_Mode(INT, 0);
+**/
+
+    // Orange Pi Zero 2W / Allwinner H618 GPIO line offsets on gpiochip0.
+    EPD_RST_PIN  = 226;   // PH2, physical pin 11
+    EPD_DC_PIN   = 262;   // PI6, physical pin 22
+    EPD_CS_PIN   = -1;    // CS is handled by the SPI driver on /dev/spidev1.0
+    EPD_BUSY_PIN = 228;   // PH4, physical pin 18
+
+    DEV_GPIO_Mode(EPD_RST_PIN, 1);
+    DEV_GPIO_Mode(EPD_DC_PIN, 1);
+    DEV_GPIO_Mode(EPD_BUSY_PIN, 0);
+
+    DEV_GPIO_Mode(TRST, 1);
+    DEV_GPIO_Mode(INT, 0);
+
 }
 
 /******************************************************************************
@@ -178,36 +217,26 @@ UBYTE DEV_ModuleInit(void)
 	DEV_HARDWARE_I2C_begin("/dev/i2c-1");
 	DEV_HARDWARE_I2C_setSlaveAddress(IIC_Address);
 #elif  USE_LGPIO_LIB
-    char buffer[NUM_MAXBUF];
-    FILE *fp;
-
-    fp = popen("cat /proc/cpuinfo | grep 'Raspberry Pi 5'", "r");
-    if (fp == NULL) {
-        Debug("It is not possible to determine the model of the Raspberry PI\n");
+    GPIO_Handle = lgGpiochipOpen(0);
+    if (GPIO_Handle < 0) {
+        Debug("gpiochip0 open failed: %d\n", GPIO_Handle);
         return -1;
     }
 
-    if(fgets(buffer, sizeof(buffer), fp) != NULL)
-    {
-        GPIO_Handle = lgGpiochipOpen(4);
-        if (GPIO_Handle < 0)
-        {
-            Debug( "gpiochip4 Export Failed\n");
-            return -1;
-        }
+    SPI_Handle = lgSpiOpen(1, 0, 10000000, 0);   // /dev/spidev1.0
+    if (SPI_Handle < 0) {
+        Debug("SPI open failed: %d\n", SPI_Handle);
+        return -1;
     }
-    else
-    {
-        GPIO_Handle = lgGpiochipOpen(0);
-        if (GPIO_Handle < 0)
-        {
-            Debug( "gpiochip0 Export Failed\n");
-            return -1;
-        }
+
+    IIC_Handle = lgI2cOpen(2, IIC_Address, 0);
+    if (IIC_Handle < 0) {
+        Debug("I2C open failed: %d\n", IIC_Handle);
+        return -1;
     }
-    SPI_Handle = lgSpiOpen(0, 0, 10000000, 0);
-    IIC_Handle = lgI2cOpen(1,IIC_Address,0);
+
     DEV_GPIO_Init();
+
 #elif USE_GPIOD_LIB
     GPIOD_Export();
 	DEV_GPIO_Init();
@@ -339,4 +368,3 @@ void DEV_ModuleExit(void)
     GPIOD_Unexport_GPIO();
 #endif
 }
-

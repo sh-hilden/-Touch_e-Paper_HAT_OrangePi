@@ -39,7 +39,7 @@ void *pthread_irq(void *arg)
 		else {
 			Dev_Now.Touch = 0;
 		}
-		DEV_Delay_ms(0.01);
+		DEV_Delay_ms(1);
 	}
 	printf("thread:exit\r\n");
 	pthread_exit(NULL);
@@ -72,7 +72,9 @@ int TestCode_2in13(void)
 	UBYTE Page=0, Photo_L=0, Photo_S=0;
 	UBYTE ReFlag=0, SelfFlag=0;
 	signal(SIGINT, Handler);
-	DEV_ModuleInit();
+	if (DEV_ModuleInit() != 0) {
+		return -1;
+	}
 	
 	pthread_create(&t1, NULL, pthread_irq, NULL);
 	

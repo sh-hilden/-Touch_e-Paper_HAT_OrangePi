@@ -1,3 +1,6 @@
+Changed to work with OrangePi Zero2
+
+
 # Touch_e-Paper_HAT
 ## waveshare electronics
 ![waveshare_logo.png](waveshare_logo.png)

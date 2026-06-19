@@ -41,7 +41,7 @@ class GT1151:
          
     def GT_ReadVersion(self):
         buf = self.GT_Read(0x8140, 4)
-        print(buf)
+        print("Product ID is %c %c %c %c" % (buf[0], buf[1], buf[2], buf[3]))
 
     def GT_Init(self):
         self.GT_Reset()
@@ -51,34 +51,31 @@ class GT1151:
         buf = []
         mask = 0x00
         
-        if(GT_Dev.Touch == 1):
-            GT_Dev.Touch = 0
-            buf = self.GT_Read(0x814E, 1)
+        buf = self.GT_Read(0x814E, 1)
+        
+        if(buf[0]&0x80 == 0x00):
+            self.GT_Write(0x814E, mask)
+            config.delay_ms(1)
+            return
             
-            if(buf[0]&0x80 == 0x00):
-                self.GT_Write(0x814E, mask)
-                config.delay_ms(10)
-                
-            else:
-                GT_Dev.TouchpointFlag = buf[0]&0x80
-                GT_Dev.TouchCount = buf[0]&0x0f
-                
-                if(GT_Dev.TouchCount > 5 or GT_Dev.TouchCount < 1):
-                    self.GT_Write(0x814E, mask)
-                    return
-                    
-                buf = self.GT_Read(0x814F, GT_Dev.TouchCount*8)
-                self.GT_Write(0x814E, mask)
-                
-                GT_Old.X[0] = GT_Dev.X[0];
-                GT_Old.Y[0] = GT_Dev.Y[0];
-                GT_Old.S[0] = GT_Dev.S[0];
-                
-                for i in range(0, GT_Dev.TouchCount, 1):
-                    GT_Dev.Touchkeytrackid[i] = buf[0 + 8*i] 
-                    GT_Dev.X[i] = (buf[2 + 8*i] << 8) + buf[1 + 8*i]
-                    GT_Dev.Y[i] = (buf[4 + 8*i] << 8) + buf[3 + 8*i]
-                    GT_Dev.S[i] = (buf[6 + 8*i] << 8) + buf[5 + 8*i]
+        GT_Dev.TouchpointFlag = buf[0]&0x80
+        GT_Dev.TouchCount = buf[0]&0x0f
+        
+        if(GT_Dev.TouchCount > 5 or GT_Dev.TouchCount < 1):
+            self.GT_Write(0x814E, mask)
+            return
+            
+        buf = self.GT_Read(0x814F, GT_Dev.TouchCount*8)
+        self.GT_Write(0x814E, mask)
+        
+        GT_Old.X[0] = GT_Dev.X[0]
+        GT_Old.Y[0] = GT_Dev.Y[0]
+        GT_Old.S[0] = GT_Dev.S[0]
+        
+        for i in range(0, GT_Dev.TouchCount, 1):
+            GT_Dev.Touchkeytrackid[i] = buf[0 + 8*i] 
+            GT_Dev.X[i] = (buf[2 + 8*i] << 8) + buf[1 + 8*i]
+            GT_Dev.Y[i] = (buf[4 + 8*i] << 8) + buf[3 + 8*i]
+            GT_Dev.S[i] = (buf[6 + 8*i] << 8) + buf[5 + 8*i]
 
-                print(GT_Dev.X[0], GT_Dev.Y[0], GT_Dev.S[0])
-                
+        print(GT_Dev.X[0], GT_Dev.Y[0], GT_Dev.S[0])

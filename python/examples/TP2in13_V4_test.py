@@ -18,6 +18,7 @@ import threading
 
 logging.basicConfig(level=logging.DEBUG)
 flag_t = 1
+t = None
 
 def pthread_irq() :
     print("pthread running")
@@ -26,6 +27,7 @@ def pthread_irq() :
             GT_Dev.Touch = 1
         else :
             GT_Dev.Touch = 0
+        time.sleep(0.001)
     print("thread:exit")
 
 def Show_Photo_Small(image, small):
@@ -64,7 +66,7 @@ try:
     epd.Clear(0xFF)
 
     t = threading.Thread(target = pthread_irq)
-    t.setDaemon(True)
+    t.daemon = True
     t.start()
 
     # Drawing on the image
@@ -231,6 +233,7 @@ except KeyboardInterrupt:
     flag_t = 0
     epd.sleep()
     time.sleep(2)
-    t.join()
+    if t is not None:
+        t.join()
     epd.Dev_exit()
     exit()

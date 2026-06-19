@@ -134,7 +134,9 @@ int TestCode_2in9(void)
 	UBYTE Page=0, Photo_L=0, Photo_S=0;
 	UBYTE ReFlag=0, SelfFlag=0;
 	signal(SIGINT, Handler_2in9);
-	DEV_ModuleInit();
+	if (DEV_ModuleInit() != 0) {
+		return -1;
+	}
 	
 	pthread_create(&t1, NULL, pthread_irq_2in9, NULL);
 	

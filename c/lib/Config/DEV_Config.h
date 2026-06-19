@@ -42,8 +42,8 @@
 #define UDOUBLE uint32_t
 
 //TP Define
-#define TRST		22
-#define INT			27
+#define TRST		261
+#define INT			227
 
 #define TRST_0		DEV_Digital_Write(TRST, 0)
 #define TRST_1		DEV_Digital_Write(TRST, 1)
@@ -64,11 +64,11 @@ extern int EPD_BUSY_PIN;
 UBYTE DEV_ModuleInit(void);
 void  DEV_ModuleExit(void);
 
-void DEV_GPIO_Mode(UWORD Pin, UWORD Mode);
+void DEV_GPIO_Mode(int Pin, UWORD Mode);
 void DEV_Delay_ms(UDOUBLE xms);
 
-void DEV_Digital_Write(UWORD Pin, UBYTE Value);
-UBYTE DEV_Digital_Read(UWORD Pin);
+void DEV_Digital_Write(int Pin, UBYTE Value);
+UBYTE DEV_Digital_Read(int Pin);
 
 void DEV_SPI_WriteByte(UBYTE Value);
 void DEV_SPI_Write_nByte(uint8_t *pData, uint32_t Len);
